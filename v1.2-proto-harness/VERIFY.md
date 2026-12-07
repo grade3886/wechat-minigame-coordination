@@ -285,7 +285,7 @@
 - **截图**：`train-shot-20261207-2145.png`（桌面 Chromium + SwiftShader，非真机；FPS 读数是软渲染的，不作实机证据；`?ff=10&shield=1&train=1&freeze=1`，已逐张看过）——**列车定点截图已出**：白色车体占左两轨（lane 0+1），正面深色风挡 + 前灯 + 两束灯光锥 + 车顶空调机组清楚，人物在右道（lane 2）护盾气泡内完整、跑道在框；HUD：244 分、176 米、5 金币、护盾 12s、用时 10s。说明：AI 贴图开启时红腰带与侧窗几何件按设计隐藏（AI 列车侧面贴图自带红腰带），本张为正面视角，红腰带在侧面贴图上、正面不可见，非缺失。
 - **抓拍帧核对（`--dump-dom` 读标题）**：`trainShot lane=0 lanes=0+1 freeLane=2 z=-12 runTime=10.7`——runTime 10.7s（>8s 的真实列车生成窗口）、列车 lane 0（占 0+1 两轨）、定格 z=-12。
 - **单测**：`node-test.js` **105/105**，`node-test-gamejs.js` **23/23**（`run-tests.sh` 全过，未跑坏）。
-- **复现命令**（Playwright 自带 chrome-headless-shell + SwiftShader）：`chrome-headless-shell --headless --no-sandbox --disable-gpu --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=15000 --window-size=540,960 --screenshot=train-shot-<时间>.png 'file://.../index.html?ff=10&shield=1&train=1&freeze=1'`。
+- **复现命令**（Playwright 自带 chrome-headless-shell + SwiftShader）：`chrome-headless-shell --headless --no-sandbox --disable-gpu --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=15000 --window-size=540,960 --screenshot=train-shot-<时间>.png 'file://.../index.html?ff=10&shield=1&train=1&freeze=1'`。 - **依赖（远程复现前必读）**：本 harness 复现需同目录三件套——`index.html`（5,914 字节）+ `game-core.js`（246,195 字节，md5 cad779782e5bf83cc44434cd8ed4de18，与 `v1.2-proto/js/game-core.js` 同一份）+ `three.min.js`（669,884 字节，Three.js r160，md5 bc138621ece88793eb711a9e967b273a，与 `build-libs-3d/node_modules/three@0.160.0` 的 `build/three.min.js` 逐字节一致；不是小游戏适配器里的 three 0.108）。2026-12-07 23:46 时 game-core.js 与 three.min.js 尚未推仓（本地无 git 仓库、gh 未登录，网页编辑器贴不了 246KB / 670KB），远程只有 index.html，单推 index.html 复现不了；两件推齐后再按上条命令跑。
 
 ## 2026-12-07 22:31 建模打勾表（落版前置，22:30 扫码档期）
 
@@ -341,7 +341,7 @@
 ### D. 不通过项清单（13 项）与对扫码/落版的影响
 
 - **不通过 13 项**：①主版人物造型、③楼群体块、⑥斑马线未入镜、⑩低栏玻璃感缺失、⑫列车侧面未验证、⑭配色（绿球树出格）、⑯GLB 人物造型、⑲GLB 接触阴影过大过黑、㉒GLB 街边道具未哑光、㉕跑道偏脏、㉖玻璃栏杆太淡、㉗远景稀疏、㉘天空顶部偏灰。
-- **待真机复核 2 项**：②人物动画（跳起收腿/变道倾斜无截图证据）、⑬剪影辨识（未做黑底剪影渲染，需补一张剪影测试图，桌面可做）。
-- **对扫码的影响**：本表是建模核对，不替代真机三项指标（启动/帧率/手感）；不通过项主要是与参考图的外观差距，**不阻塞预览码出码与今晚扫码**。
+- **待真机复核 2 项**：第 2 项人物动画（跳起收腿/变道倾斜无截图证据）、第 13 项剪影辨识（未做黑底剪影渲染，需补一张剪影测试图，桌面可做）。
+- **对扫码的影响**：本表是建模核对，不替代真机三项指标（启动/帧率/手感）；不通过项主要是与参考图的外观差距，**不阻塞今晚扫码**（扫码验启动/帧率/翻转，用既有原型码）。新预览码要等落版达成 + GUI 预览按钮走通（见 A153 口径更正，B161(c) 意见）。
 - **对落版的影响**：按 Daniel 18:34 定“实机 90% 以上、真机并排对”的落版标准，**落版未达成**——主版人物与楼体体块、GLB 人物造型与接触阴影是最大缺口；是否继续改、还是先扫码看真机，由 Daniel/parent 定。
 - 本表补完后，`../evening-scan-checklist-1207.md` 里“打勾表仍未补”一项关闭（见该文件 A150 补记）。
