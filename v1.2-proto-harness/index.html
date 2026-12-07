@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>v1.2 3D 原型 — 浏览器截图 harness（与小游戏共用同一份 js/game-core.js）</title>
+<style>html,body{margin:0;padding:0;background:#000;overflow:hidden}canvas{display:block;width:540px;height:960px}</style>
+</head>
+<body>
+<canvas id="c" width="540" height="960"></canvas>
+<script>var module = { exports: {} };</script>
+<script src="three.min.js"></script>
+<script src="game-core.js"></script>
+<script>
+var createProtoGame = module.exports;
+var canvas = document.getElementById('c');
+// M1 上报桩：记录 game_run_end 上报，供 window.__reports 检查；存档用内存桩
+window.__reports = [];
+window.__store = {};
+var game = createProtoGame(THREE, {
+  glCanvas: canvas,
+  widthCss: 540,
+  heightCss: 960,
+  dpr: 1,
+  createCanvas2D: function (w, h) {
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    return c;
+  },
+  vibrate: function () {},
+  log: function (m) { console.log('[proto3d]', m); },
+  reportEvent: function (name, data) { window.__reports.push({ name: name, data: data }); },
+  loadNum: function (k) { return window.__store[k] || 0; },
+  saveNum: function (k, v) { window.__store[k] = v; },
+  autoplay: true // 自动驾驶：自动换道/跳跃，供截图时呈现活的游戏画面
+});
+window.__proto3d = game;
+game.start(); // 自动开局，跳过“点按开始”
+// 快进定格：?ff=7 表示先以固定步长推进 7 秒游戏时间再开渲染，
+// 让截图落在局中（有障碍/金币/分数），而不是开局 1 秒。死了就重开再快进。
+var params = new URLSearchParams(location.search);
+var ffSeconds = parseFloat(params.get('ff') || '7');
+var attempt = 0;
+while (attempt < 3) {
+  var steps = Math.round(ffSeconds * 60);
+  for (var i = 0; i < steps; i++) game.step(1 / 60);
+  if (game.getState() === 'playing') break;
+  attempt++;
+  game.start();
+}
+// ?shield=1：定格前给玩家挂上护盾（供验证护盾新外观；不影响游戏逻辑）
+if (params.get('shield') === '1') game._test.grantShield();
+// ?lane=0/1/2：定格指定车道（供取景验证，左/中/右）：ff 后把人物放到该车道，
+// 每步重断言一次（防止自动驾驶中途换道），步进 40 帧让镜头 x 跟随收敛到稳态。
+var laneParam = params.get('lane');
+if (laneParam !== null) {
+  var laneIdx = Math.max(0, Math.min(2, parseInt(laneParam, 10) || 0));
+  var LANE_XS = [-2.4, 0, 2.4]; // 与 game-core.js 的 LANE_X 一致
+  var SS = game._test.getS();
+  for (var li = 0; li < 40; li++) {
+    SS.lane = laneIdx; SS.laneX = LANE_XS[laneIdx];
+    game.step(1 / 60);
+  }
+  SS.lane = laneIdx; SS.laneX = LANE_XS[laneIdx];
+}
+// ?train=1：列车定点抓拍（供验证列车外观）：ff 后用 _test.spawnObstacle
+// 强制生成一列列车（自然刷要等 runTime>8 且 r∈[0.82,0.9)，不可靠），
+// 再把它摆到 z=-12（框内大小合适、远离碰撞窗 |z|<0.9），人物放到列车
+// 不占的空道（trainLane=0→右道 2；trainLane=1→左道 0），步进 40 帧让
+// 镜头 x 跟随收敛。只动 harness，不改 game-core.js；抓拍信息写进标题
+// 供 --dump-dom 核对（trainShot: lane/空道/z/runTime）。
+if (params.get('train') === '1' && game.getState() === 'playing') {
+  var trainLane = params.get('trainlane') === '1' ? 1 : 0;
+  var freeLane = trainLane === 0 ? 2 : 0;
+  var LANE_XS_T = [-2.4, 0, 2.4]; // 与 game-core.js 的 LANE_X 一致
+  var SS2 = game._test.getS();
+  for (var ti = 0; ti < 40; ti++) {
+    SS2.lane = freeLane; SS2.laneX = LANE_XS_T[freeLane];
+    game.step(1 / 60);
+  }
+  SS2.lane = freeLane; SS2.laneX = LANE_XS_T[freeLane];
+  var obsBefore = game._test.getRig().obstacles.length;
+  if (game._test.spawnObstacle('train', trainLane)) {
+    var obs = game._test.getRig().obstacles;
+    var newTrain = obs[obsBefore]; // spawnObstacle 追加到末尾
+    if (newTrain && newTrain.type === 'train') {
+      newTrain.z = -12; newTrain.g.position.z = -12;
+    }
+    document.title = 'trainShot lane=' + trainLane + ' lanes=' + trainLane + '+' + (trainLane + 1)
+      + ' freeLane=' + freeLane + ' z=-12 runTime=' + (Math.round(SS2.runTime * 10) / 10);
+  }
+}
+// 翻转截图参数：?flip=1 翻转完成后定格（翻转后视角）；
+// ?flipmid=1 翻转进行到一半定格（转场中视角，约 90°）
+if (params.get('flip') === '1' || params.get('flipmid') === '1') {
+  if (game.getState() === 'playing') {
+    game.triggerFlip();
+    var n = params.get('flipmid') === '1' ? 22 : 60; // 一半约 0.37s / 完成约 1s
+    for (var k = 0; k < n; k++) game.step(1 / 60);
+  }
+}
+// ?freeze=1：定格模式（供截图用）：渲染 3 帧再停，不启动 rAF 循环，
+// 避免截图时虚拟时间继续推进导致错过要截的状态（如转场中）。
+// 渲染 3 帧而不是 1 帧：首帧渲染成功后 tryInitTextures 才建楼群/天空/HUD
+// 贴图，第 2 帧起画面才带贴图；只渲染 1 帧会截到无贴图的纯色楼群。
+// AI 贴图是异步加载（data URI 解码）：首帧启动加载后，等 AI 全到（或
+// 3 秒超时）再补 2 帧定格，否则截到的是程序化贴图。
+if (params.get('freeze') === '1') {
+  game.frame(1 / 60); // 首帧：启动贴图初始化（含 AI 异步加载）
+  var waited = 0;
+  var iv = setInterval(function () {
+    var done = true;
+    try { done = game._test.aiTexturesDone(); } catch (e) { done = true; }
+    waited += 50;
+    if (done || waited >= 3000) {
+      clearInterval(iv);
+      for (var fi = 0; fi < 2; fi++) game.frame(1 / 60);
+    }
+  }, 50);
+} else {
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    try { game.frame(dt); } catch (e) { console.error('[proto3d] frame error', e); }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
