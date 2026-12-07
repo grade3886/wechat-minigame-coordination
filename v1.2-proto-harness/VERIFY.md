@@ -1,4 +1,5 @@
 # v1.2「立体世界」最小 3D 原型验证记录
+注：旧路径 v1.2-proto/VERIFY.md 已废弃，本文件（v1.2-proto-harness/VERIFY.md）为唯一版本。
 
 > 状态：原型已建成，两次扫码均卡在启动页（09:16 离屏画布 bug 已修，但 09:28 新码仍进不去）；**本轮加分阶段可见报错定位第二个拦路点，新二维码待扫码**。真机三项指标（1/2/3）待扫码实测。
 > 计划依据：`../v1.2-3d-plan.md`（Daniel 2026-12-07 08:05 批准真 3D，先最小原型验证）。
@@ -276,3 +277,12 @@
     7. 场景偏空：远景楼群稀疏，参考图更密。
   - **90% 验收标准（Daniel 2026-12-07 18:34 定）的如实结论：贴图化后仍不到 90%。** 桌面截图不算验收证据，真机并排对比才算——真机验证待晚上扫码。缺口要补：GLB 人物（最大短板）+ 建筑体块/玻璃反射 + 栏杆加强 + 跑道提亮去污；即便全补上，1MB 包体上限 + WebGL1 + 无后期，照片级 90% 在小游戏端也未必够得着，最终由 Daniel 看真机并排对比定夺。
 - 未做：未生成预览二维码（按任务要求）。
+
+## 2026-12-07 21:45 列车定点截图（第五轮仍无图，本轮强制抓拍出图）
+
+- **问题根因**：列车自然生成条件苛刻——`spawnWave()` 只有 r∈[0.82, 0.9) 且 `runTime>8` 才 `addTrain(randInt(0,1))`，之前截图定格帧 ff=7（runTime≈7s）早于列车生成时间，随机刷多少次都拍不到。ff=12 / ff=14 各试一张也未刷出（VERIFY 前文已记）。
+- **harness 改动（只改本地 `index.html`，未动 `game-core.js` 玩法逻辑、未推仓库）**：新增 `?train=1` 参数（可配 `?trainlane=0|1`，默认 0）——ff 快进后（ff=10，runTime 已 >8）先把人物放到列车不占的空道（trainLane=0→右道 2；trainLane=1→左道 0）步进 40 帧让镜头 x 跟随收敛，再用既有 `_test.spawnObstacle('train', trainLane)` 强制生成一列（该钩子本就供单测/验证用），随后把新列车摆到 z=-12（框内大小合适、远离碰撞窗 |z|<0.9），抓拍信息写进 `document.title` 供 `--dump-dom` 核对。freeze 分支随后只渲染 3 帧定格，列车仅前移约 1 米。
+- **截图**：`train-shot-20261207-2145.png`（桌面 Chromium + SwiftShader，非真机；FPS 读数是软渲染的，不作实机证据；`?ff=10&shield=1&train=1&freeze=1`，已逐张看过）——**列车定点截图已出**：白色车体占左两轨（lane 0+1），正面深色风挡 + 前灯 + 两束灯光锥 + 车顶空调机组清楚，人物在右道（lane 2）护盾气泡内完整、跑道在框；HUD：244 分、176 米、5 金币、护盾 12s、用时 10s。说明：AI 贴图开启时红腰带与侧窗几何件按设计隐藏（AI 列车侧面贴图自带红腰带），本张为正面视角，红腰带在侧面贴图上、正面不可见，非缺失。
+- **抓拍帧核对（`--dump-dom` 读标题）**：`trainShot lane=0 lanes=0+1 freeLane=2 z=-12 runTime=10.7`——runTime 10.7s（>8s 的真实列车生成窗口）、列车 lane 0（占 0+1 两轨）、定格 z=-12。
+- **单测**：`node-test.js` **105/105**，`node-test-gamejs.js` **23/23**（`run-tests.sh` 全过，未跑坏）。
+- **复现命令**（Playwright 自带 chrome-headless-shell + SwiftShader）：`chrome-headless-shell --headless --no-sandbox --disable-gpu --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=15000 --window-size=540,960 --screenshot=train-shot-<时间>.png 'file://.../index.html?ff=10&shield=1&train=1&freeze=1'`。
